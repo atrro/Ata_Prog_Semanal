@@ -19,6 +19,6 @@
 .rich-content th{background:#e8f3fa;font-weight:700}
 .rich-content .tableWrapper{overflow-x:auto}
 .rich-content img{display:block;max-width:100%;height:auto;margin:10px 0;border-radius:4px}.rich-content img.ProseMirror-selectednode{outline:2px solid var(--primary)}
-.login-footer a{color:inherit;text-decoration:underline}.login-footer>span:last-child{text-align:right}
+.login-footer a{color:inherit;text-decoration:underline}.sidebar-logo{display:block;height:20px;width:auto;filter:brightness(0) invert(1);opacity:.92}.login-footer>span:last-child{text-align:right}
 .start-from-last{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;border:1px dashed var(--border);border-radius:6px;background:var(--surface)}.start-from-last small{color:var(--muted);font-size:11px}
 .parks-panel .panel-heading{flex-wrap:wrap;gap:12px}.parks-table td strong{font-weight:700}.parks-table th.text-right,.parks-table td.text-right{text-align:right}

@@ -16,8 +16,18 @@ export function loadLogo() {
       const canvas = document.createElement("canvas");
       canvas.width = Math.round(880 * scale);
       canvas.height = Math.round(180 * scale);
-      canvas.getContext("2d")?.drawImage(bitmap, 10 * scale, 160 * scale, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+      const context = canvas.getContext("2d");
+      context?.drawImage(bitmap, 10 * scale, 160 * scale, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
       bitmap.close();
+      // O arquivo tem fundo branco opaco; o canal vermelho vira transparência para o logo funcionar em fundos escuros.
+      const pixels = context?.getImageData(0, 0, canvas.width, canvas.height);
+      if (context && pixels) {
+        for (let index = 0; index < pixels.data.length; index += 4) {
+          pixels.data[index + 3] = 255 - pixels.data[index];
+          pixels.data[index] = VESTAS_BLUE_RGB[0]; pixels.data[index + 1] = VESTAS_BLUE_RGB[1]; pixels.data[index + 2] = VESTAS_BLUE_RGB[2];
+        }
+        context.putImageData(pixels, 0, 0);
+      }
       return { data: canvas.toDataURL("image/png"), width: canvas.width, height: canvas.height };
     } catch { cachedLogo = undefined; return undefined; }
   })();
