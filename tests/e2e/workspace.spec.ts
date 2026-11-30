@@ -69,9 +69,13 @@ test("cola imagem com Ctrl+V no conteúdo da ata", async ({ page }) => {
 test("exporta a ata em HTML com todas as informações", async ({ page }) => {
   await page.goto("/");
   await navigate(page, "Atas semanais");
-  await page.locator(".actions-menu summary").first().click();
+  const exportHtml = page.getByRole("button", { name: "Exportar HTML", exact: true }).first();
+  await expect(async () => {
+    if (!(await exportHtml.isVisible())) await page.locator(".actions-menu summary").first().click();
+    await expect(exportHtml).toBeVisible({ timeout: 1000 });
+  }).toPass();
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Exportar HTML", exact: true }).first().click();
+  await exportHtml.click();
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/\.html$/);
   const html = readFileSync(await file.path(), "utf8");
