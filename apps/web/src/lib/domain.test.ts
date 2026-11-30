@@ -1,6 +1,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canSend, checklistLabels, minuteSchema, minutesSeed, nextVersion, safeUrl } from "./domain";
+import { canSend, checklistLabels, defaultLinks, defaultParticipants, mergeParticipants, minuteSchema, minutesSeed, nextVersion, safeUrl, sectionLabels } from "./domain";
+
+test("equipe do parque substitui só as linhas de supervisor, líder e stock keeper", () => {
+  const filled = mergeParticipants("Supervisor:\nLíder Técnico: Antigo\nStock Keeper:\nOutros participantes: Equipe de campo", { supervisor: "Ana Souza", leader: "Bruno Lima", stockKeeper: "" });
+  assert.equal(filled, "Supervisor: Ana Souza\nLíder Técnico: Bruno Lima\nStock Keeper:\nOutros participantes: Equipe de campo");
+  assert.equal(mergeParticipants("Outros participantes:", { supervisor: "Ana" }), "Supervisor: Ana\nOutros participantes:");
+  assert.ok(!defaultParticipants.includes("Planejador"));
+});
+
+test("modelo da ata tem Documentação após Feriados, sem Ações Necessárias e com links padrão", () => {
+  assert.equal(sectionLabels[sectionLabels.indexOf("Feriados da Semana") + 1], "Documentação");
+  assert.ok(!sectionLabels.includes("Ações Necessárias"));
+  assert.ok(checklistLabels.includes("Documentação"));
+  assert.deepEqual(defaultLinks.map(link => link.title), ["Dash programação semanal", "Documentação", "Ordens abertas", "Planejamento mensal", "Eficiência semanal"]);
+  assert.ok(defaultLinks.every(link => safeUrl(link.url)));
+});
 
 test("envio exige checklist completo, participantes e conteúdo", () => {
   assert.equal(canSend(minutesSeed[0]), false);

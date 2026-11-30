@@ -27,7 +27,7 @@ test("cria ata, revisa checklist, salva e persiste", async ({ page }) => {
   await dialog.locator(".tiptap").fill("Manutenção preventiva das turbinas 01 a 04. Revisão de materiais concluída.");
   await dialog.getByRole("tab", { name: "Checklist" }).click();
   await dialog.getByRole("button", { name: "Marcar todos como revisados" }).click();
-  await expect(dialog.getByText("13 de 13", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("14 de 14", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Salvar rascunho" }).click();
   await expect(page.getByRole("status")).toContainText("Ata salva");
   await page.reload();
@@ -96,6 +96,22 @@ test("inicia nova ata a partir da última ata do parque", async ({ page }) => {
   await dialog.getByRole("button", { name: "Iniciar a partir da última ata" }).click();
   await expect(dialog.getByLabel(/^Participantes/)).toHaveValue(/Supervisor: Ricardo Almeida/);
   await expect(dialog.getByLabel(/^Dispatcher/)).not.toHaveValue("");
+});
+test("nova ata traz modelo atualizado: sem Planejador, com Documentação e links padrão", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nova ata", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel(/^Participantes/)).not.toHaveValue(/Planejador/);
+  await dialog.getByRole("tab", { name: "Conteúdo", exact: true }).click();
+  await expect(dialog.locator(".section-nav button", { hasText: "Documentação" })).toHaveCount(1);
+  await expect(dialog.locator(".section-nav button", { hasText: "Ações Necessárias" })).toHaveCount(0);
+  const names = await dialog.locator(".section-nav button").allInnerTexts();
+  expect(names.findIndex(name => name.includes("Documentação"))).toBe(names.findIndex(name => name.includes("Feriados da Semana")) + 1);
+  await dialog.getByRole("tab", { name: "Checklist" }).click();
+  await expect(dialog.getByText("Documentação", { exact: true })).toBeVisible();
+  await dialog.getByRole("tab", { name: /^Anexos e links/ }).click();
+  await expect(dialog.locator(".links-list a")).toHaveCount(5);
+  await expect(dialog.locator(".links-list a").first()).toContainText("Dash programação semanal");
 });
 test("lista parques em tabela e não em cartões", async ({ page }) => {
   await page.goto("/");

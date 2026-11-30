@@ -1,8 +1,15 @@
 import { z } from "zod";
 
-export const checklistLabels = ["Técnicos em férias", "Técnicos em treinamento", "Técnicos indisponíveis", "Conferência climática", "Ferramentas disponíveis", "Materiais disponíveis", "Backlog revisado", "CMS Overdue", "VTM Overdue", "Breakdowns", "Capacity Levelling", "Programação do Cliente", "Feriados da semana"];
-export const sectionLabels = ["Programação Semanal", "Distribuição de Técnicos", "Disponibilidade da Equipe", "Técnicos em Férias, Treinamento e Indisponíveis", "Feriados da Semana", "Materiais Necessários", "Ferramentas Necessárias", "Condições Climáticas", "CMS Overdue", "Breakdowns", "Restrições Operacionais", "Ações Necessárias", "Pontos de Atenção", "Comentários Gerais"];
-export const defaultParticipants = "Supervisor:\nLíder Técnico:\nStock Keeper:\nPlanejador:\nOutros participantes:";
+export const checklistLabels = ["Técnicos em férias", "Técnicos em treinamento", "Técnicos indisponíveis", "Conferência climática", "Ferramentas disponíveis", "Materiais disponíveis", "Backlog revisado", "CMS Overdue", "VTM Overdue", "Breakdowns", "Capacity Levelling", "Programação do Cliente", "Feriados da semana", "Documentação"];
+export const sectionLabels = ["Programação Semanal", "Distribuição de Técnicos", "Disponibilidade da Equipe", "Técnicos em Férias, Treinamento e Indisponíveis", "Feriados da Semana", "Documentação", "Materiais Necessários", "Ferramentas Necessárias", "Condições Climáticas", "CMS Overdue", "Breakdowns", "Restrições Operacionais", "Pontos de Atenção", "Comentários Gerais"];
+export const defaultParticipants = "Supervisor:\nLíder Técnico:\nStock Keeper:\nOutros participantes:";
+export const defaultLinks = [
+  { title: "Dash programação semanal", url: "https://vestas.lightning.force.com/lightning/r/Dashboard/01ZR6000002GgRxMAK/view?queryScope=userFolders" },
+  { title: "Documentação", url: "https://app.powerbi.com/groups/2b3aa959-281b-4126-809f-533fb12403a9/reports/71358f04-8ab6-4ff0-94fc-f21a80acb0b7/e1d00d4f37b050198496?ctid=c0701940-7b3f-4116-a59f-159078bc3c63&experience=power-bi" },
+  { title: "Ordens abertas", url: "https://app.powerbi.com/groups/75ebbd95-28fd-433d-835f-d88caaa3a599/reports/c41f2195-79ff-485c-bd84-4713bbaa7c83/ReportSectionf5af5fc0441d58536b3d?ctid=c0701940-7b3f-4116-a59f-159078bc3c63&experience=power-bi" },
+  { title: "Planejamento mensal", url: "https://app.powerbi.com/groups/75ebbd95-28fd-433d-835f-d88caaa3a599/reports/15761b81-66a8-43f3-a7ba-8f72c71f10bb/6a38ad2741411e89aab0?experience=power-bi" },
+  { title: "Eficiência semanal", url: "https://app.powerbi.com/groups/75ebbd95-28fd-433d-835f-d88caaa3a599/reports/05f62e33-4f47-497a-91a6-e348ed0dd561/ReportSectionac20e14d202218b92db6?ctid=c0701940-7b3f-4116-a59f-159078bc3c63&experience=power-bi" }
+];
 export type Status = "Enviada" | "Pendente" | "Rascunho";
 export type Role = "Administrador" | "Dispatcher" | "Leitor";
 export const dispatcherInitials = ["NTROG", "MADLT", "VAVNO", "LUAIA", "TOEZL", "EARTO", "ATRLM", "FNAEM", "IASAS", "HESAD", "FADSV", "ADCCI", "AFPDA", "ELATI", "SMEOA", "OBNMJ", "JOPOM", "MMEID", "ADMIO", "FNAOI", "ATRRO"];
@@ -17,6 +24,20 @@ export type MinuteFields = z.infer<typeof minuteSchema>;
 export const stripHtml = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 export const hasContent = (html: string) => stripHtml(html).length > 0 || /<(img|table)\b/i.test(html);
 export function canSend(minute: Minute) { return checklistLabels.every(label => minute.checklist.includes(label)) && minute.sections.some(section => hasContent(section.content)) && minute.participants.trim().length > 0; }
+export type ParkTeam = { supervisor: string; leader: string; stockKeeper: string };
+const teamLabels: [keyof ParkTeam, string][] = [["supervisor", "Supervisor"], ["leader", "Líder Técnico"], ["stockKeeper", "Stock Keeper"]];
+// Atualiza apenas as linhas da equipe do parque, preservando as demais linhas dos participantes.
+export function mergeParticipants(participants: string, team: Partial<ParkTeam>) {
+  const lines = participants.split("\n");
+  for (const [key, label] of teamLabels) {
+    const value = team[key]?.trim();
+    if (!value) continue;
+    const index = lines.findIndex(line => line.trim().toLowerCase().startsWith(`${label.toLowerCase()}:`));
+    if (index >= 0) lines[index] = `${label}: ${value}`;
+    else lines.splice(Math.min(lines.length, teamLabels.findIndex(([, name]) => name === label)), 0, `${label}: ${value}`);
+  }
+  return lines.join("\n");
+}
 export const formatDateBr = (date: string) => /^\d{4}-\d{2}-\d{2}/.test(date) ? `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}` : date;
 export function lastMinuteOf(minutes: Minute[], parkId: string) {
   return minutes.filter(minute => minute.parkId === parkId).sort((a, b) => b.year - a.year || b.week - a.week || b.date.localeCompare(a.date))[0];
@@ -96,5 +117,5 @@ export const minutesSeed: Minute[] = Array.from({ length: 42 }, (_, index) => {
   const status: Status = index < 3 ? "Pendente" : index === 4 || index === 7 || index === 9 ? "Rascunho" : "Enviada";
   const date = `2026-10-${String(Math.max(1, 29 - Math.floor(index / 3) * 2)).padStart(2, "0")}`;
   const dispatcher = dispatcherInitials[index % dispatcherInitials.length];
-  return { id: `ata-${index + 1}`, parkId: parksSeed[index % parksSeed.length].id, year: 2026, week: 44 - Math.floor(index / 12), date, dispatcher, participants: "Supervisor: Ricardo Almeida\nLíder Técnico: Marcos Silva\nStock Keeper: Bruno Costa\nPlanejador: " + dispatcher, status, checklist: status === "Enviada" ? [...checklistLabels] : checklistLabels.slice(0, 9), sections: sectionLabels.map((title, sectionIndex) => ({ title, content: sectionIndex === 0 ? "<p>Manutenção preventiva dos aerogeradores conforme planejamento semanal. Inspeções de rotina e acompanhamento dos indicadores de disponibilidade.</p>" : sectionIndex === 7 ? "<p>Condições favoráveis. Monitorar ventos acima de 12 m/s nas atividades em altura.</p>" : sectionIndex === 11 ? "<p>Confirmar entrega dos materiais e alinhamento da equipe técnica até sexta-feira.</p>" : "" })), links: [{ title: "Painel de disponibilidade", url: "https://app.powerbi.com" }], attachments: [], version: status === "Enviada" ? 2 : 1, audit: [{ version: 1, actor: dispatcher, date: `${date}T09:00:00Z`, action: "Ata criada" }, ...(status === "Enviada" ? [{ version: 2, actor: dispatcher, date: `${date}T14:30:00Z`, action: "Envio registrado (demonstração)" }] : [])], ...(status === "Enviada" ? { sentAt: `${date}T14:30:00Z` } : {}) };
+  return { id: `ata-${index + 1}`, parkId: parksSeed[index % parksSeed.length].id, year: 2026, week: 44 - Math.floor(index / 12), date, dispatcher, participants: "Supervisor: Ricardo Almeida\nLíder Técnico: Marcos Silva\nStock Keeper: Bruno Costa", status, checklist: status === "Enviada" ? [...checklistLabels] : checklistLabels.slice(0, 9), sections: sectionLabels.map(title => ({ title, content: title === "Programação Semanal" ? "<p>Manutenção preventiva dos aerogeradores conforme planejamento semanal. Inspeções de rotina e acompanhamento dos indicadores de disponibilidade.</p>" : title === "Condições Climáticas" ? "<p>Condições favoráveis. Monitorar ventos acima de 12 m/s nas atividades em altura.</p>" : title === "Pontos de Atenção" ? "<p>Confirmar entrega dos materiais e alinhamento da equipe técnica até sexta-feira.</p>" : "" })), links: [{ title: "Painel de disponibilidade", url: "https://app.powerbi.com" }], attachments: [], version: status === "Enviada" ? 2 : 1, audit: [{ version: 1, actor: dispatcher, date: `${date}T09:00:00Z`, action: "Ata criada" }, ...(status === "Enviada" ? [{ version: 2, actor: dispatcher, date: `${date}T14:30:00Z`, action: "Envio registrado (demonstração)" }] : [])], ...(status === "Enviada" ? { sentAt: `${date}T14:30:00Z` } : {}) };
 });

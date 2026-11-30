@@ -33,8 +33,9 @@ Clique no gráfico de parque para consultar suas atas. Sino abre pendências, lu
 2. Preencha parque, ano, semana, data, dispatcher (suas iniciais) e participantes.
    Para repetir o planejamento anterior, use **Iniciar a partir da última ata**: carrega participantes,
    dispatcher, conteúdo, links e anexos da última ata do parque, avança a semana e deixa o checklist para refazer.
-3. Identifique supervisor, líder técnico, stock keeper, planejador e demais participantes.
-4. Revise e marque os 13 itens do Checklist, inclusive os sem ocorrência após conferência.
+3. Identifique supervisor, líder técnico, stock keeper e demais participantes. Com a integração SharePoint
+   configurada, os três primeiros são carregados da lista MRP AREA conforme o parque selecionado.
+4. Revise e marque os 14 itens do Checklist (inclui Documentação), inclusive os sem ocorrência após conferência.
 5. Em Conteúdo, selecione seção e preencha com negrito, itálico, listas e tabelas. Cole imagens com Ctrl+V.
 6. Acrescente blocos por nome para Segurança, Logística, Cliente ou outros temas.
 7. Inclua Anexos e links.
