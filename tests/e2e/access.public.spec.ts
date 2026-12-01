@@ -90,6 +90,25 @@ test("senha correta libera as pastas, cria uma ata e a recupera em outra sessão
   } finally { await second.close(); }
 });
 
+test("lista MRP AREA importada é salva na nuvem e carrega a equipe em outra sessão", async ({ page, browser }) => {
+  const mock = cloudMock();
+  await mock(page);
+  await page.goto("./");
+  await unlock(page);
+  await page.getByRole("button", { name: "Nova ata", exact: true }).click();
+  const saved = page.waitForResponse(response => response.url().includes("/rpc/save_wp_workspace"));
+  await page.getByRole("dialog").locator('input[type="file"][accept*=".csv"]').setInputFiles({ name: "MRP AREA.csv", mimeType: "text/csv", buffer: Buffer.from("Parque;Supervisor;Líder Técnico;Stock Keeper\r\nAngicos;Ana Souza;Bruno Lima;Carla Dias\r\n", "utf8") });
+  expect((await saved).ok()).toBe(true);
+  const second = await browser.newContext();
+  try {
+    const secondPage = await second.newPage(); await mock(secondPage);
+    await secondPage.goto("http://127.0.0.1:3100/Ata_Prog_Semanal/");
+    await unlock(secondPage);
+    await secondPage.getByRole("button", { name: "Nova ata", exact: true }).click();
+    await expect(secondPage.getByRole("dialog").getByLabel(/^Participantes/)).toHaveValue(/Supervisor: Ana Souza\nLíder Técnico: Bruno Lima\nStock Keeper: Carla Dias/);
+  } finally { await second.close(); }
+});
+
 test("pasta abre histórico filtrado e permite criar ata", async ({ page }) => {
   await cloudMock()(page);
   await page.goto("./");

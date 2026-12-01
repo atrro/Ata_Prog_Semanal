@@ -1,6 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canSend, checklistLabels, defaultLinks, defaultParticipants, mergeParticipants, minuteSchema, minutesSeed, nextVersion, safeUrl, sectionLabels } from "./domain";
+import { buildTeams, parseCsv } from "./team-import";
+import { canSend, checklistLabels, defaultLinks, defaultParticipants, mergeParticipants, minuteSchema, minutesSeed, nextVersion, parksSeed, safeUrl, sectionLabels } from "./domain";
+
+test("importa a lista MRP AREA em CSV (ponto e vírgula, aspas e acentos) e liga cada parque à sua equipe", () => {
+  const csv = '\uFEFFÁrea MRP;Parque;Supervisor;Líder Técnico;Stock Keeper;Supervisor E-mail\r\n1;Angicos;"Ana Souza";"Bruno Lima";Carla Dias;ana@x.com\r\n2;"Vilas IV";Diego Alves;"Elisa; Fábio";;d@x.com\r\n3;Outro Parque;Zé;Zé;Zé;z@x.com\r\n';
+  const result = buildTeams(parseCsv(csv), parksSeed);
+  assert.equal(result.matched, 2);
+  assert.deepEqual(result.teams["park-01"], { supervisor: "Ana Souza", leader: "Bruno Lima", stockKeeper: "Carla Dias" });
+  assert.deepEqual(result.teams["park-21"], { supervisor: "Diego Alves", leader: "Elisa, Fábio", stockKeeper: "" });
+  assert.equal(result.missing.length, parksSeed.length - 2);
+  assert.throws(() => buildTeams(parseCsv("a;b\r\n1;2"), parksSeed), /colunas/);
+});
 
 test("equipe do parque substitui só as linhas de supervisor, líder e stock keeper", () => {
   const filled = mergeParticipants("Supervisor:\nLíder Técnico: Antigo\nStock Keeper:\nOutros participantes: Equipe de campo", { supervisor: "Ana Souza", leader: "Bruno Lima", stockKeeper: "" });

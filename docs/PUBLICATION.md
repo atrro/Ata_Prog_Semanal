@@ -90,18 +90,18 @@ O app não envia e-mails: **Revisar e enviar** gera um rascunho `.eml` para o Ou
 Imagem de fundo do login: "V90-2MW Pujalt Wind Farm in Spain 2021", Mrb-Wind, Wikimedia Commons, CC BY-SA 4.0.
 O backend NestJS e suas integrações corporativas continuam independentes.
 
-## Equipe do parque (SharePoint · lista MRP AREA)
+## Equipe do parque (lista SharePoint MRP AREA)
 
-Ao criar uma ata, Supervisor, Líder Técnico e Stock Keeper vêm da lista
-`vestas.sharepoint.com/sites/DEP-PlanningBR5` > **MRP AREA**, lida no navegador do usuário via Microsoft Graph
-(login Microsoft com a conta Vestas; nenhum segredo fica no site). Configuração única:
+Supervisor, Líder Técnico e Stock Keeper de cada parque vêm da lista
+`vestas.sharepoint.com/sites/DEP-PlanningBR5` > **MRP AREA**. O site é estático e a Vestas bloqueia, por política
+de acesso condicional, o login de aplicativos de terceiros e por código de dispositivo; por isso a lista é importada
+uma vez pelo usuário e guardada **no workspace privado do Supabase** (protegido pela senha), nunca no repositório:
 
-1. No Entra ID, registre um aplicativo **Single-page application** com redirect URI
-   `https://atrro.github.io/Ata_Prog_Semanal/auth-popup.html` (e `http://localhost:3000/auth-popup.html` para testes).
-2. Permissão delegada do Microsoft Graph: `Sites.Read.All`. Se o tenant exigir, peça consentimento do administrador.
-3. No GitHub, crie a variável de repositório `NEXT_PUBLIC_MSAL_CLIENT_ID` com o ID do aplicativo
-   (opcional: `NEXT_PUBLIC_MSAL_TENANT_ID`; o padrão é o tenant Vestas) e rode o workflow **Publish Wind Planner**.
+1. No SharePoint, abra a lista **MRP AREA** > **Exportar** > **Exportar para CSV**.
+2. No app, clique em **Nova ata** > **Importar lista MRP AREA** e selecione o arquivo.
+3. O app mostra quantos dos 54 parques foram encontrados. A importação vale para todos os usuários e pode ser
+   refeita com **Atualizar lista MRP AREA** quando a lista mudar.
 
-As colunas são reconhecidas pelo nome de exibição (contendo "Supervisor", "Líder"/"Leader" e "Stock") e a linha do
-parque é localizada pelo nome do parque em qualquer coluna de texto. Sem a variável, o app mostra um aviso e os
-participantes são preenchidos manualmente.
+As colunas são reconhecidas pelo cabeçalho (contendo "Supervisor", "Líder"/"Leader" e "Stock"; colunas com "e-mail"
+são ignoradas) e a linha do parque é localizada pelo nome do parque em qualquer coluna de texto. Depois de
+importada, a equipe é preenchida ao escolher o parque numa ata nova e os nomes continuam editáveis.

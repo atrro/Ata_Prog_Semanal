@@ -113,6 +113,24 @@ test("nova ata traz modelo atualizado: sem Planejador, com Documentação e link
   await expect(dialog.locator(".links-list a")).toHaveCount(5);
   await expect(dialog.locator(".links-list a").first()).toContainText("Dash programação semanal");
 });
+test("importa a lista MRP AREA e carrega a equipe do parque, que continua editável", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nova ata", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator('input[type="file"][accept*=".csv"]').setInputFiles({ name: "MRP AREA.csv", mimeType: "text/csv", buffer: Buffer.from('Parque;Supervisor;Líder Técnico;Stock Keeper\r\nAngicos;Ana Souza;Bruno Lima;Carla Dias\r\nAventura;Diego Alves;Elisa Rocha;Fábio Neto\r\n', "utf8") });
+  await expect(page.getByRole("status").filter({ hasText: "Lista MRP AREA importada: 2 de 54" })).toBeVisible();
+  const participants = dialog.getByLabel(/^Participantes/);
+  await expect(participants).toHaveValue(/Supervisor: Ana Souza\nLíder Técnico: Bruno Lima\nStock Keeper: Carla Dias/);
+  await dialog.getByLabel("Parque eólico *").selectOption({ label: "Aventura" });
+  await expect(participants).toHaveValue(/Supervisor: Diego Alves\nLíder Técnico: Elisa Rocha\nStock Keeper: Fábio Neto/);
+  await participants.fill("Supervisor: Nome Ajustado\nLíder Técnico: Bruno Lima\nStock Keeper: Carla Dias\nOutros participantes:");
+  await dialog.getByRole("tab", { name: "Conteúdo", exact: true }).click();
+  await dialog.getByRole("tab", { name: "Informações", exact: true }).click();
+  await expect(participants).toHaveValue(/Supervisor: Nome Ajustado/);
+  await page.reload();
+  await page.getByRole("button", { name: "Nova ata", exact: true }).click();
+  await expect(page.getByRole("dialog").getByLabel(/^Participantes/)).toHaveValue(/Supervisor: Ana Souza/);
+});
 test("lista parques em tabela e não em cartões", async ({ page }) => {
   await page.goto("/");
   await navigate(page, "Parques eólicos");

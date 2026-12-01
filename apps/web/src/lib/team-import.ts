@@ -1,0 +1,71 @@
+import type { Park, ParkTeam } from "./domain";
+
+const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+// Aceita vírgula, ponto e vírgula ou tabulação (o Excel em português exporta com ponto e vírgula).
+export function parseCsv(text: string) {
+  const source = text.replace(/^\uFEFF/, "");
+  const firstLine = source.split(/\r?\n/, 1)[0] ?? "";
+  const delimiter = [";", "\t", ","].map(candidate => [candidate, firstLine.split(candidate).length] as const).sort((a, b) => b[1] - a[1])[0][0];
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  for (let index = 0; index < source.length; index++) {
+    const char = source[index];
+    if (quoted) {
+      if (char === '"' && source[index + 1] === '"') { cell += '"'; index++; }
+      else if (char === '"') quoted = false;
+      else cell += char;
+    } else if (char === '"') quoted = true;
+    else if (char === delimiter) { row.push(cell); cell = ""; }
+    else if (char === "\n" || char === "\r") {
+      if (char === "\r" && source[index + 1] === "\n") index++;
+      row.push(cell); cell = "";
+      if (row.some(value => value.trim())) rows.push(row);
+      row = [];
+    } else cell += char;
+  }
+  row.push(cell);
+  if (row.some(value => value.trim())) rows.push(row);
+  return rows;
+}
+
+const pickColumn = (headers: string[], terms: string[]) => {
+  const candidates = headers.map((header, index) => ({ header: normalize(header), index })).filter(({ header }) => terms.some(term => header.includes(term)) && !/mail|\bid\b/.test(header));
+  return candidates.sort((a, b) => a.header.length - b.header.length)[0]?.index ?? -1;
+};
+
+const cleanPeople = (value: string) => value.split(/[;\n]+/).map(name => name.replace(/<[^>]*>/g, "").trim()).filter(Boolean).join(", ");
+
+export type TeamImport = { teams: Record<string, ParkTeam>; matched: number; total: number; missing: string[] };
+
+// Cada linha da lista traz o parque em alguma coluna de texto; a equipe vem das colunas Supervisor, Líder e Stock Keeper.
+export function buildTeams(rows: string[][], parks: Park[]): TeamImport {
+  const headerIndex = rows.findIndex(row => row.some(cell => /supervisor|stock|l[ií]der|leader/i.test(cell)));
+  if (headerIndex < 0) throw new Error("colunas");
+  const headers = rows[headerIndex];
+  const columns = { supervisor: pickColumn(headers, ["supervisor"]), leader: pickColumn(headers, ["lider", "leader"]), stockKeeper: pickColumn(headers, ["stock"]) };
+  const teamColumns = new Set(Object.values(columns));
+  const data = rows.slice(headerIndex + 1).map(row => ({
+    texts: row.map((cell, index) => teamColumns.has(index) ? "" : normalize(cell)).filter(Boolean),
+    team: { supervisor: columns.supervisor >= 0 ? cleanPeople(row[columns.supervisor] ?? "") : "", leader: columns.leader >= 0 ? cleanPeople(row[columns.leader] ?? "") : "", stockKeeper: columns.stockKeeper >= 0 ? cleanPeople(row[columns.stockKeeper] ?? "") : "" }
+  })).filter(item => item.team.supervisor || item.team.leader || item.team.stockKeeper);
+  const teams: Record<string, ParkTeam> = {};
+  const missing: string[] = [];
+  const parkNames = new Set(parks.map(park => normalize(park.name)));
+  for (const park of parks) {
+    const name = normalize(park.name);
+    const boundary = new RegExp(`(^|[^a-z0-9])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z0-9])`);
+    // Texto que é exatamente o nome de outro parque (ex.: "Vilas IV") nunca vale para este (ex.: "Vilas").
+    const found = data.find(item => item.texts.includes(name)) ?? data.find(item => item.texts.some(text => text.length >= 4 && !parkNames.has(text) && boundary.test(text)));
+    if (found) teams[park.id] = found.team; else missing.push(park.name);
+  }
+  return { teams, matched: Object.keys(teams).length, total: parks.length, missing };
+}
+
+export async function readTextFile(file: File) {
+  const buffer = await file.arrayBuffer();
+  const utf8 = new TextDecoder("utf-8").decode(buffer);
+  return utf8.includes("\uFFFD") ? new TextDecoder("windows-1252").decode(buffer) : utf8;
+}

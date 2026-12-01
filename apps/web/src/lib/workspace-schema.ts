@@ -8,4 +8,11 @@ const minuteSchema = z.object({
   attachments: z.array(z.object({ id: z.string(), name: z.string(), size: z.number(), type: z.string(), data: z.string().refine(value => /^data:(application\/(pdf|vnd\.[a-z0-9.+-]+)|text\/csv|image\/(png|jpeg));base64,/i.test(value)), version: z.number() })),
   version: z.number(), audit: z.array(z.object({ version: z.number(), actor: z.string(), date: z.string(), action: z.string() })), sentAt: z.string().optional()
 });
-export const sharedStateSchema = z.object({ minutes: z.array(minuteSchema), parks: z.array(z.unknown()).default([]) });
+export const parkTeamSchema = z.object({ supervisor: z.string(), leader: z.string(), stockKeeper: z.string() });
+export const teamsInfoSchema = z.object({ updatedAt: z.string(), source: z.string(), matched: z.number(), total: z.number() });
+export const sharedStateSchema = z.object({
+  minutes: z.array(minuteSchema),
+  parks: z.array(z.unknown()).default([]),
+  parkTeams: z.record(z.string(), parkTeamSchema).default({}),
+  parkTeamsInfo: teamsInfoSchema.optional()
+});
