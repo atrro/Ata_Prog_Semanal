@@ -1,7 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildTeams, parseCsv } from "./team-import";
+import { buildTeams, parseCsv, teamsFromEntries } from "./team-import";
 import { canSend, checklistLabels, defaultLinks, defaultParticipants, mergeParticipants, minuteSchema, minutesSeed, nextVersion, parksSeed, safeUrl, sectionLabels } from "./domain";
+
+test("entradas do fluxo do Power Automate aceitam texto, pessoa e lista de pessoas", () => {
+  const result = teamsFromEntries([
+    { parque: "Angicos", supervisor: { DisplayName: "Ana Souza", Email: "a@x.com" }, lider: [{ DisplayName: "Bruno" }, { DisplayName: "Elisa" }], stockKeeper: "Carla" },
+    { Title: "Vilas IV", Supervisor: "Diego", Lider: null, "Stock Keeper": 7 },
+    null
+  ], parksSeed);
+  assert.equal(result.matched, 2);
+  assert.deepEqual(result.teams["park-01"], { supervisor: "Ana Souza", leader: "Bruno, Elisa", stockKeeper: "Carla" });
+  assert.deepEqual(result.teams["park-21"], { supervisor: "Diego", leader: "", stockKeeper: "7" });
+});
 
 test("importa a lista MRP AREA em CSV (ponto e vírgula, aspas e acentos) e liga cada parque à sua equipe", () => {
   const csv = '\uFEFFÁrea MRP;Parque;Supervisor;Líder Técnico;Stock Keeper;Supervisor E-mail\r\n1;Angicos;"Ana Souza";"Bruno Lima";Carla Dias;ana@x.com\r\n2;"Vilas IV";Diego Alves;"Elisa; Fábio";;d@x.com\r\n3;Outro Parque;Zé;Zé;Zé;z@x.com\r\n';

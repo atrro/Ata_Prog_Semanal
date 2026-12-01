@@ -33,8 +33,9 @@ Clique no gráfico de parque para consultar suas atas. Sino abre pendências, lu
 2. Preencha parque, ano, semana, data, dispatcher (suas iniciais) e participantes.
    Para repetir o planejamento anterior, use **Iniciar a partir da última ata**: carrega participantes,
    dispatcher, conteúdo, links e anexos da última ata do parque, avança a semana e deixa o checklist para refazer.
-3. Identifique supervisor, líder técnico, stock keeper e demais participantes. Importe a lista MRP AREA (CSV)
-   uma vez e, ao escolher o parque, os três primeiros são carregados automaticamente; você pode editá-los.
+3. Identifique supervisor, líder técnico, stock keeper e demais participantes. Com a sincronização da lista MRP AREA ativa
+   (configurada uma vez pelo responsável, veja [SHAREPOINT_SYNC.md](SHAREPOINT_SYNC.md)), os três primeiros são
+   preenchidos sozinhos ao escolher o parque, e você pode editá-los.
 4. Revise e marque os 14 itens do Checklist (inclui Documentação), inclusive os sem ocorrência após conferência.
 5. Em Conteúdo (editor em tela cheia), selecione a seção e preencha com negrito, itálico, cor do texto, marca-texto, listas e tabelas.
    Cole imagens com Ctrl+V; tabelas copiadas do Excel, Word ou Outlook continuam tabelas.

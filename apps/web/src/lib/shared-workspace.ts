@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { minutesSeed, parksSeed, type Minute, type ParkTeam } from "./domain";
 import { sharedStateSchema } from "./workspace-schema";
 import { SHAREPOINT_ORIGIN, TEAMS_ACK, TEAMS_MESSAGE } from "./teams-bookmarklet";
+import { teamsFromEntries } from "./team-import";
 export { sharedStateSchema } from "./workspace-schema";
 
 const cloudUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -15,8 +16,11 @@ const cloud = cloudUrl && cloudKey ? createClient(cloudUrl, cloudKey) : null;
 export type TeamsInfo = { updatedAt: string; source: string; matched: number; total: number };
 export type ParkTeams = { teams: Record<string, ParkTeam>; info?: TeamsInfo };
 const noTeams: ParkTeams = { teams: {} };
+// Linhas da lista MRP AREA gravadas pelo fluxo automático no servidor; o app só as repassa ao salvar.
+type SyncedEntries = { list: unknown[]; info?: { updatedAt: string; source: string } };
+const noEntries: SyncedEntries = { list: [] };
 
-const snapshot = (minutes: Minute[], parkTeams: ParkTeams) => JSON.stringify({ minutes, parks: parksSeed, parkTeams: parkTeams.teams, parkTeamsInfo: parkTeams.info });
+const snapshot = (minutes: Minute[], parkTeams: ParkTeams, entries: SyncedEntries) => JSON.stringify({ minutes, parks: parksSeed, parkTeams: parkTeams.teams, parkTeamsInfo: parkTeams.info, parkTeamEntries: entries.list, parkTeamEntriesInfo: entries.info });
 
 export function useSharedWorkspace() {
   const [minutes, setMinutes] = useState<Minute[]>(publicAccess ? [] : minutesSeed);
@@ -29,6 +33,7 @@ export function useSharedWorkspace() {
   const baseline = useRef("");
   const inFlight = useRef(false);
   const current = useRef({ minutes, parkTeams });
+  const syncedEntries = useRef<SyncedEntries>(noEntries);
   const accessPassword = useRef("");
   current.current = { minutes, parkTeams };
   const fetchWorkspace = async (password: string) => {
@@ -37,8 +42,15 @@ export function useSharedWorkspace() {
     if (result.error) throw new Error(result.error.code === "42501" ? "Senha incorreta. Tente novamente." : "Não foi possível ler a nuvem. Verifique a conexão e a configuração do Supabase.");
     const parsed = sharedStateSchema.safeParse(result.data.data);
     if (!parsed.success) throw new Error("Os dados da nuvem não têm o formato esperado. Contate o responsável.");
-    const loaded = { teams: parsed.data.parkTeams, info: parsed.data.parkTeamsInfo };
-    baseline.current = snapshot(parsed.data.minutes, loaded);
+    const entries: SyncedEntries = { list: parsed.data.parkTeamEntries, info: parsed.data.parkTeamEntriesInfo };
+    let loaded: ParkTeams = { teams: parsed.data.parkTeams, info: parsed.data.parkTeamsInfo };
+    // A sincronização automática vale quando é mais recente que uma importação manual.
+    if (entries.list.length && (!loaded.info || (entries.info && entries.info.updatedAt >= loaded.info.updatedAt))) {
+      const synced = teamsFromEntries(entries.list, parksSeed);
+      if (synced.matched) loaded = { teams: synced.teams, info: { updatedAt: entries.info?.updatedAt ?? new Date().toISOString(), source: entries.info?.source ?? "SharePoint · MRP AREA", matched: synced.matched, total: synced.total } };
+    }
+    syncedEntries.current = entries;
+    baseline.current = snapshot(parsed.data.minutes, loaded, entries);
     setMinutes(parsed.data.minutes);
     setParkTeams(loaded);
     setRevision(result.data.revision);
@@ -65,7 +77,7 @@ export function useSharedWorkspace() {
       return;
     }
     if (!cloud || error || saving || inFlight.current) return;
-    const payload = snapshot(minutes, parkTeams);
+    const payload = snapshot(minutes, parkTeams, syncedEntries.current);
     if (payload === baseline.current) return;
     const timeout = setTimeout(async () => {
       inFlight.current = true;
@@ -94,7 +106,7 @@ export function useSharedWorkspace() {
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
-  const hasUnsavedChanges = () => Boolean(baseline.current) && snapshot(current.current.minutes, current.current.parkTeams) !== baseline.current;
+  const hasUnsavedChanges = () => Boolean(baseline.current) && snapshot(current.current.minutes, current.current.parkTeams, syncedEntries.current) !== baseline.current;
 
   useEffect(() => {
     if (!publicAccess) return;
@@ -113,6 +125,7 @@ export function useSharedWorkspace() {
     accessPassword.current = "";
     baseline.current = "";
     current.current = { minutes: [], parkTeams: noTeams };
+    syncedEntries.current = noEntries;
     setMinutes([]); setParkTeams(noTeams); setRevision(0); setReady(false); setError("");
   };
   return { minutes, setMinutes, parks: parksSeed, parkTeams, setParkTeams, pendingTeamRows, setPendingTeamRows, ready, error, saving, revision, configured: Boolean(cloud), publicAccess, unlock, lock };

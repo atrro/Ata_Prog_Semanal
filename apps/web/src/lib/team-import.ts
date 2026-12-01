@@ -64,6 +64,32 @@ export function buildTeams(rows: string[][], parks: Park[]): TeamImport {
   return { teams, matched: Object.keys(teams).length, total: parks.length, missing };
 }
 
+// Entradas enviadas pelo fluxo do Power Automate: objetos com parque, supervisor, lider e stockKeeper.
+// Aceita texto, número, pessoa ({DisplayName}) ou lista de pessoas, pois o conector do SharePoint devolve esses formatos.
+const entryText = (value: unknown): string => {
+  if (typeof value === "string") return value;
+  if (typeof value === "number") return String(value);
+  if (Array.isArray(value)) return value.map(entryText).filter(Boolean).join("; ");
+  if (value && typeof value === "object") {
+    const person = value as Record<string, unknown>;
+    return entryText(person.DisplayName ?? person.displayName ?? person.Title ?? person.Value ?? person.LookupValue ?? "");
+  }
+  return "";
+};
+const entryField = (entry: Record<string, unknown>, ...names: string[]) => {
+  const key = Object.keys(entry).find(candidate => names.includes(normalize(candidate).replace(/[^a-z]/g, "")));
+  return key ? entryText(entry[key]) : "";
+};
+export function teamsFromEntries(entries: unknown[], parks: Park[]) {
+  const rows = [["Parque", "Supervisor", "Líder Técnico", "Stock Keeper"]];
+  for (const entry of entries) {
+    if (!entry || typeof entry !== "object") continue;
+    const item = entry as Record<string, unknown>;
+    rows.push([entryField(item, "parque", "park", "title", "titulo"), entryField(item, "supervisor"), entryField(item, "lider", "lidertecnico", "leader"), entryField(item, "stockkeeper", "stock")]);
+  }
+  return buildTeams(rows, parks);
+}
+
 export async function readTextFile(file: File) {
   const buffer = await file.arrayBuffer();
   const utf8 = new TextDecoder("utf-8").decode(buffer);

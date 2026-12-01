@@ -92,6 +92,9 @@ O backend NestJS e suas integrações corporativas continuam independentes.
 
 ## Equipe do parque (lista SharePoint MRP AREA)
 
+**Recomendado:** sincronização automática por um fluxo do Power Automate, configurada uma única vez; veja
+[SHAREPOINT_SYNC.md](SHAREPOINT_SYNC.md). As opções abaixo são alternativas manuais.
+
 Supervisor, Líder Técnico e Stock Keeper de cada parque vêm da lista
 `vestas.sharepoint.com/sites/DEP-PlanningBR5` > **MRP AREA**. O site público não consegue ler o SharePoint sozinho
 (a Vestas bloqueia aplicativos de terceiros por acesso condicional e o navegador impede a leitura entre sites),

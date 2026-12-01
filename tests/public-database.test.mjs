@@ -106,6 +106,22 @@ test("Supabase SQL: senha compartilhada, pastas e gravação auditada", async co
       assert.equal(policies.rowCount, 0);
       assert.equal((await loadWorkspace(newPassword)).data.minutes.length, 1);
     });
+
+    await context.test("sincronização da lista MRP AREA exige token, não toca nas atas e não gera revisão sem mudança", async () => {
+      await pool.query(await readFile("database/supabase-team-sync.sql", "utf8"));
+      await pool.query("SELECT public.wp_set_sync_token($1)", ["token-de-teste-com-mais-de-24-chars"]);
+      const entries = [{ parque: "Angicos", supervisor: "Ana", lider: "Bruno", stockKeeper: "Carla" }];
+      const sync = token => asRole("anon", "SELECT public.wp_sync_park_teams($1,$2::jsonb) AS revision", [token, JSON.stringify(entries)]);
+      await assert.rejects(sync("token-errado"), { code: "42501" });
+      await assert.rejects(asRole("anon", "SELECT token_hash FROM public.wp_sync_token"), { code: "42501" });
+      const before = await loadWorkspace(newPassword);
+      const revision = Number((await sync("token-de-teste-com-mais-de-24-chars")).rows[0].revision);
+      const after = await loadWorkspace(newPassword);
+      assert.equal(revision, Number(before.revision) + 1);
+      assert.deepEqual(after.data.parkTeamEntries, entries);
+      assert.deepEqual(after.data.minutes, before.data.minutes);
+      assert.equal(Number((await sync("token-de-teste-com-mais-de-24-chars")).rows[0].revision), revision);
+    });
   } finally {
     if (pool) await pool.end();
     await root.query(`DROP DATABASE IF EXISTS ${database} WITH (FORCE)`);

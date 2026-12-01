@@ -10,9 +10,12 @@ const minuteSchema = z.object({
 });
 export const parkTeamSchema = z.object({ supervisor: z.string(), leader: z.string(), stockKeeper: z.string() });
 export const teamsInfoSchema = z.object({ updatedAt: z.string(), source: z.string(), matched: z.number(), total: z.number() });
+export const teamEntriesInfoSchema = z.object({ updatedAt: z.string(), source: z.string() });
 export const sharedStateSchema = z.object({
   minutes: z.array(minuteSchema),
   parks: z.array(z.unknown()).default([]),
   parkTeams: z.record(z.string(), parkTeamSchema).default({}),
-  parkTeamsInfo: teamsInfoSchema.optional()
+  parkTeamsInfo: teamsInfoSchema.optional(),
+  parkTeamEntries: z.array(z.unknown()).default([]),
+  parkTeamEntriesInfo: teamEntriesInfoSchema.optional()
 });

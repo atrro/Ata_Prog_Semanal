@@ -4,8 +4,8 @@ import { parksSeed, type Minute, type Park } from "../../apps/web/src/lib/domain
 const accessPassword = "senha-de-teste-e2e-123";
 const parks: Park[] = parksSeed;
 
-function cloudMock() {
-  let state: { minutes: Minute[]; parks: Park[] } = { minutes: [], parks: structuredClone(parks) };
+function cloudMock(extra: Record<string, unknown> = {}) {
+  let state: { minutes: Minute[]; parks: Park[] } & Record<string, unknown> = { minutes: [], parks: structuredClone(parks), ...extra };
   let revision = 1;
   return async (page: Page, options: { offline?: boolean; saveFails?: boolean } = {}) => {
     await page.route("https://windplanner-test.supabase.co/**", async route => {
@@ -118,6 +118,24 @@ test("lista enviada pelo SharePoint fica retida até a senha e é salva na nuvem
   await unlock(page);
   await expect(page.getByRole("status").filter({ hasText: "sincronizada do SharePoint: 1 de 54" })).toBeVisible();
   expect((await saved).ok()).toBe(true);
+});
+
+test("equipe sincronizada automaticamente pelo servidor preenche a ata sem nenhuma ação do usuário", async ({ page }) => {
+  const entries = [
+    { parque: "Angicos", supervisor: { DisplayName: "Ana Souza", Email: "ana@x.com" }, lider: [{ DisplayName: "Bruno Lima" }, { DisplayName: "Elisa Rocha" }], stockKeeper: "Carla Dias" },
+    { parque: "Vilas IV", supervisor: "Diego Alves", lider: "Fábio Neto", stockKeeper: "" }
+  ];
+  await cloudMock({ parkTeamEntries: entries, parkTeamEntriesInfo: { updatedAt: "2026-12-01T09:00:00Z", source: "SharePoint · MRP AREA (automático)" } })(page);
+  await page.goto("./");
+  await unlock(page);
+  await page.getByRole("button", { name: "Nova ata", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Parque eólico *").selectOption({ label: "Angicos" });
+  await expect(dialog.getByLabel(/^Participantes/)).toHaveValue(/Supervisor: Ana Souza\nLíder Técnico: Bruno Lima, Elisa Rocha\nStock Keeper: Carla Dias/);
+  await expect(dialog.getByText(/carregados da lista MRP AREA/)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /lista MRP AREA/ })).toHaveCount(0);
+  await dialog.getByLabel(/^Participantes/).fill("Supervisor: Nome Ajustado");
+  await expect(dialog.getByLabel(/^Participantes/)).toHaveValue("Supervisor: Nome Ajustado");
 });
 
 test("pasta abre histórico filtrado e permite criar ata", async ({ page }) => {

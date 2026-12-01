@@ -53,7 +53,7 @@ Em ambientes Docker aninhados com bloqueio de rede bridge, veja a alternativa no
 - Histórico filtrável e paginado; criação, edição, duplicação, exclusão e visualização de atas.
 - Checklist obrigatório com 14 itens, 14 seções padrão (inclui Documentação) e blocos personalizados.
 - Links padrão (Dash programação semanal, Documentação, Ordens abertas, Planejamento mensal, Eficiência semanal) em toda ata nova.
-- Equipe do parque (Supervisor, Líder Técnico, Stock Keeper) preenchida a partir da lista SharePoint MRP AREA importada em CSV; veja [Publicação](docs/PUBLICATION.md).
+- Equipe do parque (Supervisor, Líder Técnico, Stock Keeper) sincronizada automaticamente da lista SharePoint MRP AREA por um fluxo do Power Automate; veja [docs/SHAREPOINT_SYNC.md](docs/SHAREPOINT_SYNC.md).
 - Editor rico Tiptap, React Hook Form/Zod, anexos versionados, preview, downloads e links.
 - PDF corporativo multipágina no navegador e geração/armazenamento de PDF no backend.
 - Pré-visualização de e-mail com envio simulado na UI; adapter Graph no backend.
