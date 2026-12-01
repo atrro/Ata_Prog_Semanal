@@ -66,6 +66,63 @@ test("cola imagem com Ctrl+V no conteúdo da ata", async ({ page }) => {
   expect((await download).suggestedFilename()).toMatch(/\.pdf$/);
   await expect(page.getByRole("status").filter({ hasText: "Não foi possível gerar o PDF." })).toHaveCount(0);
 });
+test("editor em tela cheia com formatação, tabela colada como tabela e HTML com imagem grande", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nova ata", exact: true }).click();
+  const dialog = page.getByRole("dialog").first();
+  const viewport = page.viewportSize()!;
+  const box = (await dialog.boundingBox())!;
+  expect(Math.round(box.width)).toBe(viewport.width);
+  expect(Math.round(box.height)).toBe(viewport.height);
+  await dialog.getByLabel(/^Dispatcher/).fill("ATRRO");
+  await dialog.getByRole("tab", { name: "Conteúdo", exact: true }).click();
+  await expect(dialog.getByText("Assistente de planejamento")).toHaveCount(0);
+  const editor = dialog.locator(".tiptap");
+  await editor.click();
+  await editor.fill("Texto colorido");
+  await editor.focus();
+  await page.evaluate(() => { const el = document.querySelector(".tiptap")!; const range = document.createRange(); range.selectNodeContents(el); const selection = window.getSelection()!; selection.removeAllRanges(); selection.addRange(range); });
+  await dialog.getByRole("button", { name: "Cor do texto", exact: true }).click();
+  await dialog.getByRole("menuitem", { name: "Cor do texto #c62828" }).click();
+  await dialog.getByRole("button", { name: "Marca-texto", exact: true }).click();
+  await dialog.getByRole("menuitem", { name: "Marca-texto #fff59d" }).click();
+  await expect(editor.locator("mark")).toHaveCount(1);
+  await expect(editor.locator('span[style*="color"]')).toHaveCount(1);
+  await page.keyboard.press("Control+End");
+  await page.evaluate(() => {
+    const canvas = document.createElement("canvas"); canvas.width = 1200; canvas.height = 500;
+    canvas.getContext("2d")!.fillRect(0, 0, 1200, 500);
+    return new Promise<void>(resolve => canvas.toBlob(blob => {
+      const table = new DataTransfer();
+      table.setData("text/html", "<table><tbody><tr><td>Turbina</td><td>Status</td></tr><tr><td>01</td><td>OK</td></tr></tbody></table>");
+      table.items.add(new File([blob!], "tabela.png", { type: "image/png" }));
+      document.querySelector(".tiptap")!.dispatchEvent(new ClipboardEvent("paste", { clipboardData: table, bubbles: true, cancelable: true }));
+      const image = new DataTransfer();
+      image.items.add(new File([blob!], "print.png", { type: "image/png" }));
+      document.querySelector(".tiptap")!.dispatchEvent(new ClipboardEvent("paste", { clipboardData: image, bubbles: true, cancelable: true }));
+      resolve();
+    }, "image/png"));
+  });
+  await expect(editor.locator("table")).toHaveCount(1);
+  await expect(editor.locator("table td").first()).toContainText("Turbina");
+  await expect(editor.locator("img")).toHaveCount(1);
+  await dialog.getByRole("tab", { name: "Checklist" }).click();
+  await dialog.getByRole("button", { name: "Marcar todos como revisados" }).click();
+  await dialog.getByRole("button", { name: "Salvar rascunho" }).click();
+  await navigate(page, "Atas semanais");
+  const exportHtml = page.getByRole("button", { name: "Exportar HTML", exact: true }).first();
+  await expect(async () => {
+    if (!(await exportHtml.isVisible())) await page.locator(".actions-menu summary").first().click();
+    await expect(exportHtml).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  const download = page.waitForEvent("download");
+  await exportHtml.click();
+  const html = readFileSync(await (await download).path(), "utf8");
+  expect(html).toMatch(/<table[^>]*width="100%"[^>]*>[\s\S]*Turbina/);
+  expect(html).toContain("background-color:#fff59d");
+  expect(html).toMatch(/color:\s*(#c62828|rgb\(198,\s*40,\s*40\))/i);
+  expect(html).toMatch(/<img[^>]*width="880"[^>]*style="display:block;width:880px/);
+});
 test("exporta a ata em HTML com todas as informações", async ({ page }) => {
   await page.goto("/");
   await navigate(page, "Atas semanais");
@@ -106,7 +163,12 @@ test("nova ata traz modelo atualizado: sem Planejador, com Documentação e link
   await expect(dialog.locator(".section-nav button", { hasText: "Documentação" })).toHaveCount(1);
   await expect(dialog.locator(".section-nav button", { hasText: "Ações Necessárias" })).toHaveCount(0);
   const names = await dialog.locator(".section-nav button").allInnerTexts();
-  expect(names.findIndex(name => name.includes("Documentação"))).toBe(names.findIndex(name => name.includes("Feriados da Semana")) + 1);
+  const holidays = names.findIndex(name => name.includes("Feriados da Semana"));
+  expect(names[holidays + 1]).toContain("Capacity Levelling");
+  expect(names[holidays + 2]).toContain("Documentação");
+  await expect(dialog.locator(".ai-toolbar")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Cor do texto" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Marca-texto" })).toBeVisible();
   await dialog.getByRole("tab", { name: "Checklist" }).click();
   await expect(dialog.getByText("Documentação", { exact: true })).toBeVisible();
   await dialog.getByRole("tab", { name: /^Anexos e links/ }).click();

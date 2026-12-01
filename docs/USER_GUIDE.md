@@ -36,7 +36,8 @@ Clique no gráfico de parque para consultar suas atas. Sino abre pendências, lu
 3. Identifique supervisor, líder técnico, stock keeper e demais participantes. Importe a lista MRP AREA (CSV)
    uma vez e, ao escolher o parque, os três primeiros são carregados automaticamente; você pode editá-los.
 4. Revise e marque os 14 itens do Checklist (inclui Documentação), inclusive os sem ocorrência após conferência.
-5. Em Conteúdo, selecione seção e preencha com negrito, itálico, listas e tabelas. Cole imagens com Ctrl+V.
+5. Em Conteúdo (editor em tela cheia), selecione a seção e preencha com negrito, itálico, cor do texto, marca-texto, listas e tabelas.
+   Cole imagens com Ctrl+V; tabelas copiadas do Excel, Word ou Outlook continuam tabelas.
 6. Acrescente blocos por nome para Segurança, Logística, Cliente ou outros temas.
 7. Inclua Anexos e links.
 8. Salve rascunho para continuar depois ou use Revisar e enviar.

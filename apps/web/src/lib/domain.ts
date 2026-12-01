@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const checklistLabels = ["Técnicos em férias", "Técnicos em treinamento", "Técnicos indisponíveis", "Conferência climática", "Ferramentas disponíveis", "Materiais disponíveis", "Backlog revisado", "CMS Overdue", "VTM Overdue", "Breakdowns", "Capacity Levelling", "Programação do Cliente", "Feriados da semana", "Documentação"];
-export const sectionLabels = ["Programação Semanal", "Distribuição de Técnicos", "Disponibilidade da Equipe", "Técnicos em Férias, Treinamento e Indisponíveis", "Feriados da Semana", "Documentação", "Materiais Necessários", "Ferramentas Necessárias", "Condições Climáticas", "CMS Overdue", "Breakdowns", "Restrições Operacionais", "Pontos de Atenção", "Comentários Gerais"];
+export const sectionLabels = ["Programação Semanal", "Distribuição de Técnicos", "Disponibilidade da Equipe", "Técnicos em Férias, Treinamento e Indisponíveis", "Feriados da Semana", "Capacity Levelling", "Documentação", "Materiais Necessários", "Ferramentas Necessárias", "Condições Climáticas", "CMS Overdue", "Breakdowns", "Restrições Operacionais", "Pontos de Atenção", "Comentários Gerais"];
 export const defaultParticipants = "Supervisor:\nLíder Técnico:\nStock Keeper:\nOutros participantes:";
 export const defaultLinks = [
   { title: "Dash programação semanal", url: "https://vestas.lightning.force.com/lightning/r/Dashboard/01ZR6000002GgRxMAK/view?queryScope=userFolders" },

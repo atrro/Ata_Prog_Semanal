@@ -1,15 +1,19 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
+import Highlight from "@tiptap/extension-highlight";
+import { Color, TextStyle } from "@tiptap/extension-text-style";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
-import { Bold, Italic, List, ListOrdered, Table as TableIcon, Undo2 } from "lucide-react";
+import { Bold, Highlighter, Italic, List, ListOrdered, Table as TableIcon, Type, Undo2 } from "lucide-react";
 import { Button } from "./ui/button";
 
 const MAX_IMAGE_SIDE = 1600;
 const MAX_IMAGE_CHARS = 2_000_000;
+const TEXT_COLORS = ["#1c2838", "#c62828", "#e65100", "#2e7d32", "#004484", "#6a1b9a", "#00838f", "#757575"];
+const HIGHLIGHT_COLORS = ["#fff59d", "#a5d6a7", "#80deea", "#f8bbd0", "#ffcc80", "#ce93d8", "#ef9a9a", "#b0bec5"];
 
 async function imageToDataUrl(file: File) {
   const bitmap = await createImageBitmap(file);
@@ -36,18 +40,48 @@ async function imageToDataUrl(file: File) {
   throw new Error("size");
 }
 
+// Ao copiar tabelas do Excel, Word ou Outlook a área de transferência traz o HTML e também uma imagem da seleção;
+// só tratamos como imagem quando não há conteúdo HTML com texto ou tabela.
+function isImageOnlyPaste(data: DataTransfer | null) {
+  if (!data || !Array.from(data.files).some(file => file.type.startsWith("image/"))) return false;
+  const html = data.getData("text/html");
+  if (!html) return true;
+  const body = new DOMParser().parseFromString(html, "text/html").body;
+  return !body.querySelector("table") && !(body.textContent ?? "").trim();
+}
+
+function ColorMenu({ label, icon, colors, onPick, onClear }: { label: string; icon: ReactNode; colors: string[]; onPick: (color: string) => void; onClear: () => void }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+  const pick = (color: string) => { onPick(color); setOpen(false); };
+  return <span className="color-menu" ref={root}>
+    <Button type="button" variant="ghost" size="icon" title={label} aria-label={label} aria-expanded={open} onMouseDown={event => event.preventDefault()} onPointerDown={event => event.preventDefault()} onClick={() => setOpen(!open)}>{icon}</Button>
+    {open && <div className="color-popover" role="menu" aria-label={label}>
+      <div className="color-swatches">{colors.map(color => <button type="button" key={color} role="menuitem" className="color-swatch" style={{ background: color }} title={color} aria-label={`${label} ${color}`} onMouseDown={event => event.preventDefault()} onPointerDown={event => event.preventDefault()} onClick={() => pick(color)} />)}</div>
+      <label className="color-custom">Outra cor<input type="color" aria-label={`${label}: outra cor`} onChange={event => pick(event.target.value)} /></label>
+      <button type="button" className="color-clear" onMouseDown={event => event.preventDefault()} onPointerDown={event => event.preventDefault()} onClick={() => { onClear(); setOpen(false); }}>Remover</button>
+    </div>}
+  </span>;
+}
+
 export function RichEditor({ value, onChange, readOnly = false }: { value: string; onChange: (value: string) => void; readOnly?: boolean }) {
   const [notice, setNotice] = useState("");
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showNotice = (message: string) => { setNotice(message); if (noticeTimer.current) clearTimeout(noticeTimer.current); noticeTimer.current = setTimeout(() => setNotice(""), 6000); };
   const editor = useEditor({
-    extensions: [StarterKit, Image.configure({ allowBase64: true }), Table.configure({ resizable: false }), TableRow, TableHeader, TableCell],
+    extensions: [StarterKit, TextStyle, Color, Highlight.configure({ multicolor: true }), Image.configure({ allowBase64: true }), Table.configure({ resizable: false }), TableRow, TableHeader, TableCell],
     content: value, immediatelyRender: false, editable: !readOnly, onUpdate: ({ editor: current }) => onChange(current.getHTML()),
     editorProps: {
       attributes: { class: "rich-content", "aria-label": "Conteúdo da seção" },
       handlePaste: (view, event) => {
+        if (!isImageOnlyPaste(event.clipboardData)) return false;
         const files = Array.from(event.clipboardData?.files ?? []).filter(file => file.type.startsWith("image/"));
-        if (!files.length) return false;
         event.preventDefault();
         void (async () => {
           for (const file of files) {
@@ -66,10 +100,12 @@ export function RichEditor({ value, onChange, readOnly = false }: { value: strin
   return <div className="rich-editor">{!readOnly && <div className="editor-toolbar">
     <Button type="button" variant="ghost" size="icon" title="Negrito" aria-label="Negrito" onClick={() => editor?.chain().focus().toggleBold().run()}><Bold size={15} /></Button>
     <Button type="button" variant="ghost" size="icon" title="Itálico" aria-label="Itálico" onClick={() => editor?.chain().focus().toggleItalic().run()}><Italic size={15} /></Button>
+    <ColorMenu label="Cor do texto" icon={<Type size={15} />} colors={TEXT_COLORS} onPick={color => editor?.chain().focus().setColor(color).run()} onClear={() => editor?.chain().focus().unsetColor().run()} />
+    <ColorMenu label="Marca-texto" icon={<Highlighter size={15} />} colors={HIGHLIGHT_COLORS} onPick={color => editor?.chain().focus().setHighlight({ color }).run()} onClear={() => editor?.chain().focus().unsetHighlight().run()} />
     <span className="toolbar-divider" />
     <Button type="button" variant="ghost" size="icon" title="Lista" aria-label="Lista" onClick={() => editor?.chain().focus().toggleBulletList().run()}><List size={16} /></Button>
     <Button type="button" variant="ghost" size="icon" title="Lista numerada" aria-label="Lista numerada" onClick={() => editor?.chain().focus().toggleOrderedList().run()}><ListOrdered size={16} /></Button>
     <Button type="button" variant="ghost" size="icon" title="Inserir tabela 3x3" aria-label="Inserir tabela" onClick={() => editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><TableIcon size={16} /></Button>
     <Button type="button" variant="ghost" size="icon" title="Desfazer" aria-label="Desfazer" onClick={() => editor?.chain().focus().undo().run()}><Undo2 size={15} /></Button>
-  </div>}<EditorContent editor={editor} />{notice && <p className="field-error" role="alert">{notice}</p>}</div>;
+  </div>}<EditorContent editor={editor} className="rich-scroll" />{notice && <p className="field-error" role="alert">{notice}</p>}</div>;
 }

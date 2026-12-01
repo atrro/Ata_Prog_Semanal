@@ -20,8 +20,10 @@ test("equipe do parque substitui só as linhas de supervisor, líder e stock kee
   assert.ok(!defaultParticipants.includes("Planejador"));
 });
 
-test("modelo da ata tem Documentação após Feriados, sem Ações Necessárias e com links padrão", () => {
-  assert.equal(sectionLabels[sectionLabels.indexOf("Feriados da Semana") + 1], "Documentação");
+test("modelo da ata tem Capacity Levelling e Documentação após Feriados, sem Ações Necessárias e com links padrão", () => {
+  const holidays = sectionLabels.indexOf("Feriados da Semana");
+  assert.equal(sectionLabels[holidays + 1], "Capacity Levelling");
+  assert.equal(sectionLabels[holidays + 2], "Documentação");
   assert.ok(!sectionLabels.includes("Ações Necessárias"));
   assert.ok(checklistLabels.includes("Documentação"));
   assert.deepEqual(defaultLinks.map(link => link.title), ["Dash programação semanal", "Documentação", "Ordens abertas", "Planejamento mensal", "Eficiência semanal"]);
