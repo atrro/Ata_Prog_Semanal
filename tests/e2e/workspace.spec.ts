@@ -218,6 +218,20 @@ test("favorito lê a lista MRP AREA no SharePoint e o app importa a equipe autom
   await popup.getByRole("dialog").getByLabel("Parque eólico *").selectOption({ label: "Vilas IV" });
   await expect(popup.getByRole("dialog").getByLabel(/^Participantes/)).toHaveValue(/Supervisor: Diego Alves\nLíder Técnico: Elisa Rocha, Fábio Neto/);
 });
+test("favorito clicado fora do SharePoint explica o erro e não abre o app", async ({ page, context }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nova ata", exact: true }).click();
+  const dialog = page.getByRole("dialog").first();
+  await dialog.getByRole("button", { name: "Sincronizar com o SharePoint" }).click();
+  const code = decodeURIComponent((await dialog.locator("a.team-bookmarklet").getAttribute("href"))!.slice("javascript:".length));
+  const messages: string[] = [];
+  page.on("dialog", item => { messages.push(item.message()); void item.accept(); });
+  let popups = 0;
+  context.on("page", () => { popups++; });
+  await page.evaluate(code);
+  expect(messages.join(" ")).toContain("só funciona com a lista MRP AREA aberta no SharePoint");
+  expect(popups).toBe(0);
+});
 test("mensagens de outras origens não alteram a equipe dos parques", async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => window.dispatchEvent(new MessageEvent("message", { origin: "https://example.com", data: { type: "wind-planner-teams", rows: [["Parque", "Supervisor"], ["Angicos", "Invasor"]] } })));
