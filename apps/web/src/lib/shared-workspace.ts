@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { useEffect, useRef, useState } from "react";
 import { minutesSeed, parksSeed, type Minute, type ParkTeam } from "./domain";
 import { sharedStateSchema } from "./workspace-schema";
+import { SHAREPOINT_ORIGIN, TEAMS_ACK, TEAMS_MESSAGE } from "./teams-bookmarklet";
 export { sharedStateSchema } from "./workspace-schema";
 
 const cloudUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -20,6 +21,7 @@ const snapshot = (minutes: Minute[], parkTeams: ParkTeams) => JSON.stringify({ m
 export function useSharedWorkspace() {
   const [minutes, setMinutes] = useState<Minute[]>(publicAccess ? [] : minutesSeed);
   const [parkTeams, setParkTeams] = useState<ParkTeams>(noTeams);
+  const [pendingTeamRows, setPendingTeamRows] = useState<string[][] | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -79,6 +81,19 @@ export function useSharedWorkspace() {
     return () => clearTimeout(timeout);
   }, [minutes, parkTeams, ready, error, saving, revision]);
 
+  // A lista chega do favorito executado no SharePoint; fica retida até o usuário entrar com a senha do app.
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; rows?: unknown } | null;
+      if (event.origin !== SHAREPOINT_ORIGIN || data?.type !== TEAMS_MESSAGE || !Array.isArray(data.rows)) return;
+      const rows = data.rows.slice(0, 20000).map(row => Array.isArray(row) ? row.slice(0, 100).map(cell => String(cell ?? "").slice(0, 500)) : []);
+      setPendingTeamRows(rows);
+      (event.source as Window | null)?.postMessage({ type: TEAMS_ACK }, event.origin);
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+
   const hasUnsavedChanges = () => Boolean(baseline.current) && snapshot(current.current.minutes, current.current.parkTeams) !== baseline.current;
 
   useEffect(() => {
@@ -100,5 +115,5 @@ export function useSharedWorkspace() {
     current.current = { minutes: [], parkTeams: noTeams };
     setMinutes([]); setParkTeams(noTeams); setRevision(0); setReady(false); setError("");
   };
-  return { minutes, setMinutes, parks: parksSeed, parkTeams, setParkTeams, ready, error, saving, revision, configured: Boolean(cloud), publicAccess, unlock, lock };
+  return { minutes, setMinutes, parks: parksSeed, parkTeams, setParkTeams, pendingTeamRows, setPendingTeamRows, ready, error, saving, revision, configured: Boolean(cloud), publicAccess, unlock, lock };
 }

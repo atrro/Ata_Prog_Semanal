@@ -93,14 +93,19 @@ O backend NestJS e suas integrações corporativas continuam independentes.
 ## Equipe do parque (lista SharePoint MRP AREA)
 
 Supervisor, Líder Técnico e Stock Keeper de cada parque vêm da lista
-`vestas.sharepoint.com/sites/DEP-PlanningBR5` > **MRP AREA**. O site é estático e a Vestas bloqueia, por política
-de acesso condicional, o login de aplicativos de terceiros e por código de dispositivo; por isso a lista é importada
-uma vez pelo usuário e guardada **no workspace privado do Supabase** (protegido pela senha), nunca no repositório:
+`vestas.sharepoint.com/sites/DEP-PlanningBR5` > **MRP AREA**. O site público não consegue ler o SharePoint sozinho
+(a Vestas bloqueia aplicativos de terceiros por acesso condicional e o navegador impede a leitura entre sites),
+então a leitura roda **na sessão do próprio usuário, dentro do SharePoint**, por um favorito do navegador:
 
-1. No SharePoint, abra a lista **MRP AREA** > **Exportar** > **Exportar para CSV**.
-2. No app, clique em **Nova ata** > **Importar lista MRP AREA** e selecione o arquivo.
-3. O app mostra quantos dos 54 parques foram encontrados. A importação vale para todos os usuários e pode ser
-   refeita com **Atualizar lista MRP AREA** quando a lista mudar.
+1. Em **Nova ata** > **Informações** > **Sincronizar com o SharePoint**, arraste o botão
+   "Enviar MRP AREA ao Wind Planner" para a barra de favoritos (uma única vez).
+2. Abra a lista MRP AREA no SharePoint e clique no favorito. Ele lê todos os itens (API REST do próprio SharePoint,
+   com a sessão do usuário; nenhum segredo ou token é necessário) e abre o Wind Planner em outra aba.
+3. Entre com a senha do app: a lista é importada, guardada no workspace privado do Supabase e vale para todos.
+   O app só aceita a mensagem vinda de `https://vestas.sharepoint.com`.
+
+Se o navegador bloquear favoritos, use **copie o código** e cole no console (F12) da página da lista. Como
+alternativa sem favorito, exporte a lista para CSV (**Exportar** > **Exportar para CSV**) e use **Importar lista MRP AREA**.
 
 As colunas são reconhecidas pelo cabeçalho (contendo "Supervisor", "Líder"/"Leader" e "Stock"; colunas com "e-mail"
 são ignoradas) e a linha do parque é localizada pelo nome do parque em qualquer coluna de texto. Depois de

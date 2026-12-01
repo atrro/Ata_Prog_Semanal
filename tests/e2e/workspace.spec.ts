@@ -193,6 +193,37 @@ test("importa a lista MRP AREA e carrega a equipe do parque, que continua editá
   await page.getByRole("button", { name: "Nova ata", exact: true }).click();
   await expect(page.getByRole("dialog").getByLabel(/^Participantes/)).toHaveValue(/Supervisor: Ana Souza/);
 });
+test("favorito lê a lista MRP AREA no SharePoint e o app importa a equipe automaticamente", async ({ page, context }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nova ata", exact: true }).click();
+  const dialog = page.getByRole("dialog").first();
+  await dialog.getByRole("button", { name: "Sincronizar com o SharePoint" }).click();
+  const href = await dialog.locator("a.team-bookmarklet").getAttribute("href");
+  expect(href).toMatch(/^javascript:/);
+  const code = decodeURIComponent(href!.slice("javascript:".length));
+  const sharepoint = await context.newPage();
+  sharepoint.on("dialog", item => void item.accept());
+  await sharepoint.route("https://vestas.sharepoint.com/**", async route => {
+    const url = route.request().url();
+    if (url.includes("/fields?")) await route.fulfill({ json: { value: [{ Title: "Parque", InternalName: "Title" }, { Title: "Supervisor", InternalName: "Supervisor" }, { Title: "Líder Técnico", InternalName: "L_x00ed_der" }, { Title: "Stock Keeper", InternalName: "StockKeeper" }] } });
+    else if (url.includes("/items?")) await route.fulfill({ json: { value: [{ FieldValuesAsText: { Title: "Angicos", Supervisor: "Ana Souza", L_x00ed_der: "Bruno Lima", StockKeeper: "Carla Dias" } }, { FieldValuesAsText: { Title: "Vilas IV", Supervisor: "Diego Alves", L_x00ed_der: "Elisa Rocha; Fábio Neto", StockKeeper: "" } }] } });
+    else await route.fulfill({ contentType: "text/html", body: "<html><body>MRP AREA</body></html>" });
+  });
+  await sharepoint.goto("https://vestas.sharepoint.com/sites/DEP-PlanningBR5/Lists/MRP%20AREA/AllItems.aspx");
+  const popupPromise = sharepoint.waitForEvent("popup");
+  await sharepoint.evaluate(code);
+  const popup = await popupPromise;
+  await expect(popup.getByRole("status").filter({ hasText: "Lista MRP AREA sincronizada do SharePoint: 2 de 54" })).toBeVisible({ timeout: 15000 });
+  await popup.getByRole("button", { name: "Nova ata", exact: true }).click();
+  await popup.getByRole("dialog").getByLabel("Parque eólico *").selectOption({ label: "Vilas IV" });
+  await expect(popup.getByRole("dialog").getByLabel(/^Participantes/)).toHaveValue(/Supervisor: Diego Alves\nLíder Técnico: Elisa Rocha, Fábio Neto/);
+});
+test("mensagens de outras origens não alteram a equipe dos parques", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => window.dispatchEvent(new MessageEvent("message", { origin: "https://example.com", data: { type: "wind-planner-teams", rows: [["Parque", "Supervisor"], ["Angicos", "Invasor"]] } })));
+  await page.getByRole("button", { name: "Nova ata", exact: true }).click();
+  await expect(page.getByRole("dialog").getByLabel(/^Participantes/)).not.toHaveValue(/Invasor/);
+});
 test("lista parques em tabela e não em cartões", async ({ page }) => {
   await page.goto("/");
   await navigate(page, "Parques eólicos");

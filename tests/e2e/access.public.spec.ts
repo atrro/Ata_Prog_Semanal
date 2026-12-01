@@ -109,6 +109,17 @@ test("lista MRP AREA importada é salva na nuvem e carrega a equipe em outra ses
   } finally { await second.close(); }
 });
 
+test("lista enviada pelo SharePoint fica retida até a senha e é salva na nuvem", async ({ page }) => {
+  await cloudMock()(page);
+  await page.goto("./");
+  await page.evaluate(() => window.dispatchEvent(new MessageEvent("message", { origin: "https://vestas.sharepoint.com", data: { type: "wind-planner-teams", rows: [["Parque", "Supervisor", "Líder Técnico", "Stock Keeper"], ["Angicos", "Ana Souza", "Bruno Lima", "Carla Dias"]] } })));
+  await expect(page.getByLabel("Senha de acesso")).toBeVisible();
+  const saved = page.waitForResponse(response => response.url().includes("/rpc/save_wp_workspace"));
+  await unlock(page);
+  await expect(page.getByRole("status").filter({ hasText: "sincronizada do SharePoint: 1 de 54" })).toBeVisible();
+  expect((await saved).ok()).toBe(true);
+});
+
 test("pasta abre histórico filtrado e permite criar ata", async ({ page }) => {
   await cloudMock()(page);
   await page.goto("./");
