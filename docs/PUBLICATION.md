@@ -92,8 +92,26 @@ O backend NestJS e suas integrações corporativas continuam independentes.
 
 ## Equipe do parque (lista SharePoint MRP AREA)
 
-**Recomendado:** sincronização automática por um fluxo do Power Automate, configurada uma única vez; veja
-[SHAREPOINT_SYNC.md](SHAREPOINT_SYNC.md). As opções abaixo são alternativas manuais.
+**Leitura direta (recomendada):** o app lê a lista `vestas.sharepoint.com/sites/DEP-PlanningBR5` > **MRP AREA** pelo
+Microsoft Graph, com o login Microsoft de cada usuário (nenhum dado passa pelo Supabase e nada é guardado). Ao abrir
+**Nova ata** e escolher o parque, Supervisor, Líder Técnico e Stock Keeper vêm preenchidos e continuam editáveis.
+O navegador só pode ler o SharePoint por meio de um aplicativo registrado no Entra ID da Vestas, que é a única
+configuração necessária (uma vez):
+
+1. Em https://entra.microsoft.com > **Identidade** > **Aplicativos** > **Registros de aplicativo** > **Novo registro**.
+   Nome: `Wind Planner`; contas: **somente este diretório**; URI de redirecionamento: plataforma **Aplicativo de página
+   única (SPA)** com `https://atrro.github.io/Ata_Prog_Semanal/auth-popup.html`.
+2. Em **Permissões de API** > **Adicionar** > Microsoft Graph > **Permissões delegadas** > `Sites.Read.All`. Se aparecer
+   "Requer consentimento do administrador", clique em **Conceder consentimento** (ou peça ao administrador).
+3. Copie o **ID do aplicativo (cliente)**. No GitHub, em **Settings** > **Secrets and variables** > **Actions** >
+   **Variables**, crie `NEXT_PUBLIC_MSAL_CLIENT_ID` com esse valor e rode o workflow **Publish Wind Planner**.
+
+Cada usuário vê o botão **Conectar ao SharePoint** na primeira vez (ou o login é automático se a sessão Microsoft já
+estiver aberta) e precisa ter acesso de leitura ao site DEP-PlanningBR5. As colunas são reconhecidas pelo cabeçalho
+("Supervisor", "Líder"/"Leader", "Stock") e o parque pelo nome em qualquer coluna de texto.
+
+**Alternativas** (sem registrar aplicativo): sincronização por um fluxo do Power Automate, veja
+[SHAREPOINT_SYNC.md](SHAREPOINT_SYNC.md), ou as opções manuais abaixo.
 
 Supervisor, Líder Técnico e Stock Keeper de cada parque vêm da lista
 `vestas.sharepoint.com/sites/DEP-PlanningBR5` > **MRP AREA**. O site público não consegue ler o SharePoint sozinho

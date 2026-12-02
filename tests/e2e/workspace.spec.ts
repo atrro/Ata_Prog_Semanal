@@ -232,6 +232,15 @@ test("favorito clicado fora do SharePoint explica o erro e não abre o app", asy
   expect(messages.join(" ")).toContain("só funciona com a lista MRP AREA aberta no SharePoint");
   expect(popups).toBe(0);
 });
+test("com o aplicativo Entra configurado, oferece conectar ao SharePoint para ler a lista MRP AREA", async ({ page }) => {
+  test.skip(!process.env.NEXT_PUBLIC_MSAL_CLIENT_ID, "requer NEXT_PUBLIC_MSAL_CLIENT_ID no servidor de desenvolvimento");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nova ata", exact: true }).click();
+  const dialog = page.getByRole("dialog").first();
+  await expect(dialog.getByRole("button", { name: "Conectar ao SharePoint" })).toBeVisible({ timeout: 20000 });
+  await expect(dialog.getByText(/Entre com sua conta Vestas/)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Importar lista MRP AREA" })).toHaveCount(0);
+});
 test("mensagens de outras origens não alteram a equipe dos parques", async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => window.dispatchEvent(new MessageEvent("message", { origin: "https://example.com", data: { type: "wind-planner-teams", rows: [["Parque", "Supervisor"], ["Angicos", "Invasor"]] } })));
