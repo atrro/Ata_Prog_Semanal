@@ -218,6 +218,31 @@ test("favorito lê a lista MRP AREA no SharePoint e o app importa a equipe autom
   await popup.getByRole("dialog").getByLabel("Parque eólico *").selectOption({ label: "Vilas IV" });
   await expect(popup.getByRole("dialog").getByLabel(/^Participantes/)).toHaveValue(/Supervisor: Diego Alves\nLíder Técnico: Elisa Rocha, Fábio Neto/);
 });
+test("favorito ainda lê a lista quando o SharePoint devolve o texto vazio, resolvendo as pessoas pelos usuários do site", async ({ page, context }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nova ata", exact: true }).click();
+  const dialog = page.getByRole("dialog").first();
+  await dialog.getByRole("button", { name: "Sincronizar com o SharePoint" }).click();
+  const code = decodeURIComponent((await dialog.locator("a.team-bookmarklet").getAttribute("href"))!.slice("javascript:".length));
+  const sharepoint = await context.newPage();
+  sharepoint.on("dialog", item => void item.accept());
+  await sharepoint.route("https://vestas.sharepoint.com/**", async route => {
+    const url = route.request().url();
+    if (url.includes("/fields?")) await route.fulfill({ json: { value: [{ Title: "Site", InternalName: "Site", TypeAsString: "Text" }, { Title: "Supervisor", InternalName: "Supervisor", TypeAsString: "User" }, { Title: "Leader", InternalName: "Leader", TypeAsString: "UserMulti" }, { Title: "Stock Keeper", InternalName: "Stock_x0020_Keeper", TypeAsString: "User" }, { Title: "Created", InternalName: "Created", TypeAsString: "DateTime" }] } });
+    else if (url.includes("/siteusers")) await route.fulfill({ json: { value: [{ Id: 11, Title: "Ana Souza" }, { Id: 12, Title: "Bruno Lima" }, { Id: 13, Title: "Elisa Rocha" }, { Id: 14, Title: "Carla Dias" }] } });
+    else if (url.includes("$expand=FieldValuesAsText")) await route.fulfill({ json: { value: [{ FieldValuesAsText: {} }, { FieldValuesAsText: {} }] } });
+    else if (url.includes("/items?")) await route.fulfill({ json: { value: [{ Site: "Angicos", SupervisorId: 11, LeaderId: [12, 13], Stock_x0020_KeeperId: 14, Created: "2026-01-01T00:00:00Z" }, { Site: "Vilas IV", SupervisorId: 11, LeaderId: [], Stock_x0020_KeeperId: null, Created: "2026-01-01T00:00:00Z" }] } });
+    else await route.fulfill({ contentType: "text/html", body: "<html><body>MRP AREA</body></html>" });
+  });
+  await sharepoint.goto("https://vestas.sharepoint.com/sites/DEP-PlanningBR5/Lists/MRP%20AREA/AllItems.aspx");
+  const popupPromise = sharepoint.waitForEvent("popup");
+  await sharepoint.evaluate(code);
+  const popup = await popupPromise;
+  await expect(popup.getByRole("status").filter({ hasText: "Lista MRP AREA sincronizada do SharePoint: 2 de 54" })).toBeVisible({ timeout: 15000 });
+  await popup.getByRole("button", { name: "Nova ata", exact: true }).click();
+  await popup.getByRole("dialog").getByLabel("Parque eólico *").selectOption({ label: "Angicos" });
+  await expect(popup.getByRole("dialog").getByLabel(/^Participantes/)).toHaveValue(/Supervisor: Ana Souza\nLíder Técnico: Bruno Lima, Elisa Rocha\nStock Keeper: Carla Dias/);
+});
 test("favorito clicado fora do SharePoint explica o erro e não abre o app", async ({ page, context }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Nova ata", exact: true }).click();
