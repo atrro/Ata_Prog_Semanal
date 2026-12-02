@@ -241,6 +241,14 @@ test("com o aplicativo Entra configurado, oferece conectar ao SharePoint para le
   await expect(dialog.getByText(/Entre com sua conta Vestas/)).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Importar lista MRP AREA" })).toHaveCount(0);
 });
+test("lista recebida sem colunas de equipe mostra um resumo do que chegou", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => window.dispatchEvent(new MessageEvent("message", { origin: "https://vestas.sharepoint.com", data: { type: "wind-planner-teams", rows: [["Plant", "Site", "Gerente"], ["56D0", "Angicos", "Paulo"]] } })));
+  const dialog = page.getByRole("dialog", { name: "Lista MRP AREA recebida, mas não reconhecida" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("Colunas (3): Plant | Site | Gerente");
+  await expect(dialog).toContainText("Nenhuma coluna com Supervisor");
+});
 test("mensagens de outras origens não alteram a equipe dos parques", async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => window.dispatchEvent(new MessageEvent("message", { origin: "https://example.com", data: { type: "wind-planner-teams", rows: [["Parque", "Supervisor"], ["Angicos", "Invasor"]] } })));

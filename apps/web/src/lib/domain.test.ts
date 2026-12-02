@@ -14,6 +14,22 @@ test("entradas do fluxo do Power Automate aceitam texto, pessoa e lista de pesso
   assert.deepEqual(result.teams["park-21"], { supervisor: "Diego", leader: "", stockKeeper: "7" });
 });
 
+test("lista com o layout do SharePoint (parque na coluna Site) não confunde o cliente com o parque", () => {
+  const rows = [
+    ["Plant", "MRP Area", "Cliente", "Area", "Site", "Manager", "Supervisor", "Leader", "Stock Keeper", "Dispatcher"],
+    ["56D0", "56D01010", "QAIR", "A1.1", "Angicos", "Paulo E.", "Arthur H.", "Francisco W.", "Gorgonio B.", "Fiamma R."],
+    ["56C6", "56C61010", "Copel", "A1.1", "Aventura", "Paulo E.", "Arthur H.", "Nagdiel B.", "Gorgonio B.", "Fiamma R."],
+    ["56A8", "56A81010", "Copel", "A1.5", "Copel", "Paulo E.", "Darley G.", "João Victor", "Edgar H.", "Lindemberg"],
+    ["56A5", "56A51010", "CGN", "A1.5", "CGN", "Paulo E.", "Darley G.", "Carlos M.", "Elias A.", "Lindemberg"],
+    ["56H8", "56H81010", "Rio Energy", "A1.4", "Esquina do Vento", "Paulo E.", "Cleilton B.", "", "", ""]
+  ];
+  const result = buildTeams(rows, parksSeed);
+  assert.equal(result.matched, 5);
+  assert.deepEqual(result.teams["park-40"], { supervisor: "Darley G.", leader: "João Victor", stockKeeper: "Edgar H." });
+  assert.deepEqual(result.teams["park-02"], { supervisor: "Arthur H.", leader: "Nagdiel B.", stockKeeper: "Gorgonio B." });
+  assert.deepEqual(result.teams["park-54"], { supervisor: "Cleilton B.", leader: "", stockKeeper: "" });
+});
+
 test("importa a lista MRP AREA em CSV (ponto e vírgula, aspas e acentos) e liga cada parque à sua equipe", () => {
   const csv = '\uFEFFÁrea MRP;Parque;Supervisor;Líder Técnico;Stock Keeper;Supervisor E-mail\r\n1;Angicos;"Ana Souza";"Bruno Lima";Carla Dias;ana@x.com\r\n2;"Vilas IV";Diego Alves;"Elisa; Fábio";;d@x.com\r\n3;Outro Parque;Zé;Zé;Zé;z@x.com\r\n';
   const result = buildTeams(parseCsv(csv), parksSeed);

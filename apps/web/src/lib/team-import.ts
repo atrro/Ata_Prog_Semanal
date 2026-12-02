@@ -48,17 +48,31 @@ export function buildTeams(rows: string[][], parks: Park[]): TeamImport {
   const columns = { supervisor: pickColumn(headers, ["supervisor"]), leader: pickColumn(headers, ["lider", "leader"]), stockKeeper: pickColumn(headers, ["stock"]) };
   const teamColumns = new Set(Object.values(columns));
   const data = rows.slice(headerIndex + 1).map(row => ({
-    texts: row.map((cell, index) => teamColumns.has(index) ? "" : normalize(cell)).filter(Boolean),
+    cells: row.map((cell, index) => teamColumns.has(index) ? "" : normalize(cell)),
     team: { supervisor: columns.supervisor >= 0 ? cleanPeople(row[columns.supervisor] ?? "") : "", leader: columns.leader >= 0 ? cleanPeople(row[columns.leader] ?? "") : "", stockKeeper: columns.stockKeeper >= 0 ? cleanPeople(row[columns.stockKeeper] ?? "") : "" }
   })).filter(item => item.team.supervisor || item.team.leader || item.team.stockKeeper);
   const teams: Record<string, ParkTeam> = {};
   const missing: string[] = [];
   const parkNames = new Set(parks.map(park => normalize(park.name)));
+  // A coluna do parque é a que mais bate com os nomes dos parques; outras colunas (ex.: Cliente "Copel") não podem competir com ela.
+  let parkColumn = -1;
+  let bestMatches = 0;
+  for (let index = 0; index < headers.length; index++) {
+    if (teamColumns.has(index)) continue;
+    const matches = data.filter(item => parkNames.has(item.cells[index] ?? "")).length;
+    if (matches > bestMatches) { bestMatches = matches; parkColumn = index; }
+  }
   for (const park of parks) {
     const name = normalize(park.name);
     const boundary = new RegExp(`(^|[^a-z0-9])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z0-9])`);
-    // Texto que é exatamente o nome de outro parque (ex.: "Vilas IV") nunca vale para este (ex.: "Vilas").
-    const found = data.find(item => item.texts.includes(name)) ?? data.find(item => item.texts.some(text => text.length >= 4 && !parkNames.has(text) && boundary.test(text)));
+    let found;
+    if (parkColumn >= 0) {
+      // Texto que é exatamente o nome de outro parque (ex.: "Vilas IV") nunca vale para este (ex.: "Vilas").
+      found = data.find(item => item.cells[parkColumn] === name) ?? data.find(item => { const text = item.cells[parkColumn] ?? ""; return text.length >= 4 && !parkNames.has(text) && boundary.test(text); });
+    } else {
+      const texts = (item: (typeof data)[number]) => item.cells.filter(Boolean);
+      found = data.find(item => texts(item).includes(name)) ?? data.find(item => texts(item).some(text => text.length >= 4 && !parkNames.has(text) && boundary.test(text)));
+    }
     if (found) teams[park.id] = found.team; else missing.push(park.name);
   }
   return { teams, matched: Object.keys(teams).length, total: parks.length, missing };
@@ -88,6 +102,24 @@ export function teamsFromEntries(entries: unknown[], parks: Park[]) {
     rows.push([entryField(item, "parque", "park", "title", "titulo"), entryField(item, "supervisor"), entryField(item, "lider", "lidertecnico", "leader"), entryField(item, "stockkeeper", "stock")]);
   }
   return buildTeams(rows, parks);
+}
+
+// Resumo do que o app recebeu, para diagnosticar colunas ou parques não reconhecidos.
+export function describeRows(rows: string[][], parks: Park[]) {
+  const headers = rows[0] ?? [];
+  const body = rows.slice(1);
+  const filled = (index: number) => body.filter(row => (row[index] ?? "").trim()).length;
+  const teamHeaders = headers.map((header, index) => ({ header, index })).filter(({ header }) => /supervisor|stock|l[ií]der|leader/i.test(header));
+  const lines = [
+    `Linhas recebidas: ${body.length}. Colunas (${headers.length}): ${headers.join(" | ") || "nenhuma"}.`,
+    teamHeaders.length ? `Colunas de equipe: ${teamHeaders.map(({ header, index }) => `${header} (${filled(index)} preenchidas)`).join("; ")}.` : "Nenhuma coluna com Supervisor, Líder/Leader ou Stock Keeper no cabeçalho.",
+  ];
+  const known = new Set(parks.map(park => normalize(park.name)));
+  const best = headers.map((header, index) => ({ header, matches: body.filter(row => known.has(normalize(row[index] ?? ""))).length })).sort((a, b) => b.matches - a.matches)[0];
+  lines.push(best && best.matches ? `Coluna com nomes de parque: ${best.header} (${best.matches} linhas batem com os 54 parques do app).` : "Nenhuma coluna tem nomes iguais aos dos parques do app.");
+  const sample = body.find(row => row.some(cell => cell.trim()));
+  if (sample) lines.push(`Primeira linha: ${headers.map((header, index) => `${header}=${(sample[index] ?? "").slice(0, 40)}`).slice(0, 14).join(" | ")}.`);
+  return lines.join("\n");
 }
 
 export async function readTextFile(file: File) {
